@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:uuid/uuid.dart';
 import '../models/client_model.dart';
 import '../models/case_model.dart';
 import '../models/session_model.dart';
@@ -40,8 +39,8 @@ class AppProvider with ChangeNotifier {
 
     final clientsString = prefs.getString('clients_data');
     if (clientsString != null) {
-      final List decoded = jsonDecode(clientsString);
-      _clients = decoded.map((e) => ClientModel.fromJson(e)).toList();
+      final List<dynamic> decoded = jsonDecode(clientsString) as List<dynamic>;
+      _clients = decoded.map((e) => ClientModel.fromJson(e as Map<String, dynamic>)).toList();
     } else {
       // Sample data
       _clients = [
@@ -66,8 +65,8 @@ class AppProvider with ChangeNotifier {
 
     final casesString = prefs.getString('cases_data');
     if (casesString != null) {
-      final List decoded = jsonDecode(casesString);
-      _cases = decoded.map((e) => CaseModel.fromJson(e)).toList();
+      final List<dynamic> decoded = jsonDecode(casesString) as List<dynamic>;
+      _cases = decoded.map((e) => CaseModel.fromJson(e as Map<String, dynamic>)).toList();
     } else {
       _cases = [
         CaseModel(
@@ -99,8 +98,8 @@ class AppProvider with ChangeNotifier {
 
     final sessionsString = prefs.getString('sessions_data');
     if (sessionsString != null) {
-      final List decoded = jsonDecode(sessionsString);
-      _sessions = decoded.map((e) => SessionModel.fromJson(e)).toList();
+      final List<dynamic> decoded = jsonDecode(sessionsString) as List<dynamic>;
+      _sessions = decoded.map((e) => SessionModel.fromJson(e as Map<String, dynamic>)).toList();
     } else {
       final now = DateTime.now();
       _sessions = [
@@ -131,8 +130,8 @@ class AppProvider with ChangeNotifier {
 
     final financialsString = prefs.getString('financials_data');
     if (financialsString != null) {
-      final List decoded = jsonDecode(financialsString);
-      _financials = decoded.map((e) => FinancialModel.fromJson(e)).toList();
+      final List<dynamic> decoded = jsonDecode(financialsString) as List<dynamic>;
+      _financials = decoded.map((e) => FinancialModel.fromJson(e as Map<String, dynamic>)).toList();
     } else {
       _financials = [
         FinancialModel(

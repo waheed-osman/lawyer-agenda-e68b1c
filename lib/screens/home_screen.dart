@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart' as intl;
 import '../core/app_theme.dart';
 import '../providers/app_provider.dart';
+import '../models/case_model.dart';
 import '../widgets/watermark_container.dart';
 import '../widgets/status_badge.dart';
 import 'session_form_screen.dart';
@@ -47,7 +48,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Search filtering across cases and clients
     final searchResultsCases = _searchQuery.isEmpty
-        ? <dynamic>[]
+        ? <CaseModel>[]
         : provider.cases.where((c) =>
             c.caseNumber.contains(_searchQuery) ||
             c.clientName.contains(_searchQuery) ||
