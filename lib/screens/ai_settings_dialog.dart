@@ -25,7 +25,7 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
     super.initState();
     final provider = Provider.of<AppProvider>(context, listen: false);
     _apiKeyController = TextEditingController(text: provider.aiSettings.apiKey);
-    _modelController = TextEditingController(text: provider.aiSettings.modelName.isEmpty ? 'gemini-flash-latest' : provider.aiSettings.modelName);
+    _modelController = TextEditingController(text: provider.aiSettings.modelName);
     _redactData = provider.aiSettings.redactData;
   }
 
@@ -53,7 +53,7 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
     setState(() => _isTesting = true);
     final tempSettings = AiSettings(
       apiKey: _apiKeyController.text.trim(),
-      modelName: _modelController.text.trim().isEmpty ? 'gemini-flash-latest' : _modelController.text.trim(),
+      modelName: _modelController.text.trim().isEmpty ? 'gemini-1.5-flash' : _modelController.text.trim(),
       redactData: _redactData,
     );
 
@@ -63,7 +63,7 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(success ? 'تم اختبار الاتصال بنجاح! المفتاح صالح.' : 'فشل الاتصال. تحقق من صحة المفتاح.'),
+          content: Text(success ? 'تم اختبار الاتصال بنجاح! المفتاح صالح.' : 'فشل الاتصال. تحقق من صحة المفتاح أو النموذج.'),
           backgroundColor: success ? AppTheme.successGreen : AppTheme.dangerRed,
         ),
       );
@@ -80,11 +80,11 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('• gemini-flash-latest (موصى به، سريع ومجاني للاستخدام الشخصي)'),
+            Text('• gemini-1.5-flash (موصى به، سريع ومجاني للاستخدام الشخصي)'),
             SizedBox(height: 8),
-            Text('• gemini-pro (للمهام القانونية المعقدة والتحليل العميق)'),
+            Text('• gemini-1.5-pro (للمهام القانونية المعقدة والتحليل العميق)'),
             SizedBox(height: 8),
-            Text('• gemini-1.5-flash (أداء فائق مع النصوص الكبيرة والمستندات)'),
+            Text('• gemini-2.5-flash (أداء فائق مع النصوص الكبيرة والمستندات)'),
           ],
         ),
         actions: [
@@ -127,11 +127,9 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
               ),
               const Divider(color: Color(0x44C59B27)),
               const SizedBox(height: 8),
-              const Text('خطوات الحصول على مفتاح الربط:', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.onHero)),
+              const Text('إعدادات الذكاء الاصطناعي (انسخ والصق مفتاحك ونموذجك المفضّل):', style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.onHero)),
               const SizedBox(height: 4),
-              const Text('1. افتح صفحة المفتاح بحساب Google الخاص بك.'),
-              const Text('2. اضغط Create API key وانسخ المفتاح.'),
-              const Text('3. الصقه هنا. الخطة المجانية تكفي للاستخدام الشخصي.'),
+              const Text('يمكنك ترك خانة المفتاح والنموذج فارغة ثم نسخهما ولصقهما بكل سهولة.'),
               const SizedBox(height: 8),
               InkWell(
                 onTap: _openApiKeyPage,
@@ -140,7 +138,7 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                   children: const [
                     Icon(Icons.open_in_new_rounded, size: 16, color: AppTheme.primaryGold),
                     SizedBox(width: 6),
-                    Text('فتح صفحة المفتاح', style: TextStyle(color: AppTheme.primaryGold, decoration: TextDecoration.underline)),
+                    Text('فتح صفحة مفتاح Google AI Studio', style: TextStyle(color: AppTheme.primaryGold, decoration: TextDecoration.underline)),
                   ],
                 ),
               ),
@@ -149,7 +147,7 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                 controller: _apiKeyController,
                 obscureText: _obscureKey,
                 decoration: InputDecoration(
-                  labelText: 'مفتاح Gemini API',
+                  labelText: 'مفتاح Gemini API (اتركه فارغاً أو الصق المفتاح هنا)',
                   border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     icon: Icon(_obscureKey ? Icons.visibility_rounded : Icons.visibility_off_rounded, color: AppTheme.textMuted),
@@ -158,17 +156,17 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text('يُحفظ على هذا الجهاز فقط', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+              const Text('يُحفظ محلياً على هذا الجهاز فقط', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
               const SizedBox(height: 16),
               TextField(
                 controller: _modelController,
                 decoration: const InputDecoration(
-                  labelText: 'حقل الموديل',
+                  labelText: 'اسم النموذج (مثال: gemini-1.5-flash)',
                   border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 4),
-              const Text('الافتراضي: gemini-flash-latest', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
+              const Text('اتركه فارغاً للاستخدام الافتراضي (gemini-1.5-flash)', style: TextStyle(fontSize: 11, color: AppTheme.textMuted)),
               const SizedBox(height: 16),
               SwitchListTile(
                 title: const Text('حجب البيانات الشخصية قبل الإرسال', style: TextStyle(fontSize: 14)),
@@ -194,13 +192,14 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                     onPressed: () async {
                       await provider.deleteAiApiKey();
                       _apiKeyController.clear();
+                      _modelController.clear();
                       if (mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('تم حذف المفتاح المخزن')),
+                          const SnackBar(content: Text('تم تفريغ وحذف المفتاح والنموذج')),
                         );
                       }
                     },
-                    child: const Text('حذف المفتاح', style: TextStyle(color: AppTheme.dangerRed)),
+                    child: const Text('مسح البيانات', style: TextStyle(color: AppTheme.dangerRed)),
                   ),
                 ],
               ),
@@ -221,13 +220,13 @@ class _AiSettingsDialogState extends State<AiSettingsDialog> {
                     onPressed: () {
                       final updated = AiSettings(
                         apiKey: _apiKeyController.text.trim(),
-                        modelName: _modelController.text.trim().isEmpty ? 'gemini-flash-latest' : _modelController.text.trim(),
+                        modelName: _modelController.text.trim(),
                         redactData: _redactData,
                       );
                       provider.updateAiSettings(updated);
                       Navigator.pop(context);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('تم حفظ إعدادات المساعد الذكي')),
+                        const SnackBar(content: Text('تم حفظ إعدادات المساعد الذكي بنجاح')),
                       );
                     },
                     child: const Text('حفظ', style: TextStyle(fontWeight: FontWeight.bold)),
