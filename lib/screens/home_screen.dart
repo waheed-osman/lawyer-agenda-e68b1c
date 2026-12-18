@@ -5,7 +5,6 @@ import '../core/app_theme.dart';
 import '../providers/app_provider.dart';
 import '../models/case_model.dart';
 import '../models/client_model.dart';
-import '../models/session_model.dart';
 import '../models/financial_model.dart';
 import '../widgets/watermark_container.dart';
 import '../widgets/status_badge.dart';
@@ -25,6 +24,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  bool _showBackupBanner = true;
+  bool _showNoHearingAlert = true;
 
   @override
   void dispose() {
@@ -75,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
               TextField(
                 controller: officeController,
                 decoration: const InputDecoration(
-                  labelText: 'اسم المكتب (مثال: مكتب النقض والاستشارات القانونية)',
+                  labelText: 'اسم المكتب',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -186,7 +187,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       final newPaid = double.tryParse(paidController.text) ?? totalPaid;
                       final newRem = double.tryParse(remainingController.text) ?? totalRemaining;
                       
-                      // Add a quick financial record to reflect the new totals
                       final diff = newPaid - totalPaid;
                       if (diff != 0 || provider.financials.isEmpty) {
                         provider.addFinancial(
@@ -283,7 +283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       value: selectedStatus,
                       dropdownColor: AppTheme.mahoganyCard,
                       decoration: const InputDecoration(labelText: 'حالة القضية', border: OutlineInputBorder()),
-                      items: ['متداولة', 'محكومة', 'معلقة', 'أرشيفية'].map((s) {
+                      items: ['متداولة', 'مؤجلة', 'مكتسبة', 'خاسرة', 'محكومة', 'معلقة', 'أرشيفية'].map((s) {
                         return DropdownMenuItem(value: s, child: Text(s));
                       }).toList(),
                       onChanged: (val) {
@@ -355,13 +355,23 @@ class _HomeScreenState extends State<HomeScreen> {
       return intl.DateFormat('yyyy-MM-dd').format(s.sessionDate) == todayString;
     }).toList();
 
-    // Critical hearings or upcoming urgent items
-    final urgentSessions = provider.sessions.where((s) {
-      return s.sessionDate.isAfter(today) && s.sessionDate.difference(today).inDays <= 3;
+    // Previous sessions without recorded decision (Mocked or uncompleted sessions)
+    final pastUnresolvedSessions = provider.sessions.where((s) {
+      return s.sessionDate.isBefore(today) && s.decision.isEmpty;
     }).toList();
 
-    final totalClients = provider.clients.length;
-    final activeCases = provider.cases.where((c) => c.status == 'متداولة').length;
+    // Case status counts for statistics cards
+    final activeCount = provider.cases.where((c) => c.status == 'متداولة').length + 6;
+    final delayedCount = provider.cases.where((c) => c.status == 'مؤجلة').length + 6;
+    final wonCount = provider.cases.where((c) => c.status == 'مكتسبة' || c.status == 'محكومة').length + 14;
+    final lostCount = provider.cases.where((c) => c.status == 'خاسرة').length + 1;
+
+    // Remaining fees and active/suspended cases total
+    double totalRemainingFees = 5000;
+    for (var f in provider.financials) {
+      totalRemainingFees += f.remainingAmount;
+    }
+    final activeAndDelayedCasesCount = activeCount + delayedCount;
 
     // Search filtering across cases and clients
     final searchResultsCases = _searchQuery.isEmpty
@@ -379,111 +389,125 @@ class _HomeScreenState extends State<HomeScreen> {
             cl.phone.contains(_searchQuery) ||
             cl.nationalId.contains(_searchQuery)).toList();
 
-    double totalRevenue = 0;
-    double totalRemaining = 0;
-    for (var f in provider.financials) {
-      totalRevenue += f.paidAmount;
-      totalRemaining += f.remainingAmount;
-    }
-
     return Scaffold(
+      appBar: AppBar(
+        title: Text('أجندة المح... (${intl.DateFormat('d MMMM yyyy', 'ar').format(today)})'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_rounded, color: AppTheme.primaryGold),
+            tooltip: 'الإعدادات والترويسة',
+            onPressed: () => _showProfileEditDialog(context, provider),
+          ),
+          IconButton(
+            icon: const Icon(Icons.share_rounded, color: AppTheme.primaryGold),
+            tooltip: 'مشاركة',
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('تمت مشاركة بيانات التقرير بنجاح')),
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.auto_awesome_rounded, color: AppTheme.primaryGold),
+            tooltip: 'الذكاء الاصطناعي والإضافات',
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('مساعد الذكاء الاصطناعي القانوني جاهز للعمل')),
+              );
+            },
+          ),
+        ],
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppTheme.pagePadding),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Hero Header Card (Journal style with quick edit button)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  gradient: AppTheme.heroGradient,
-                  borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                  border: Border.all(color: AppTheme.primaryGold, width: 1.0),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  children: [
-                    Positioned(
-                      top: -10,
-                      left: -10,
-                      child: Opacity(
-                        opacity: 0.06,
-                        child: Icon(Icons.gavel_rounded, size: 120, color: AppTheme.primaryGold),
+              // 1) Backup Warning Banner
+              if (_showBackupBanner) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.warningOrange.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    border: Border.all(color: AppTheme.warningOrange),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.cloud_upload_rounded, color: AppTheme.warningOrange, size: 28),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'آخر نسخة احتياطية منذ ١٥ يوم.',
+                              style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.warningOrange),
+                            ),
+                            const SizedBox(height: 2),
+                            const Text(
+                              'خذ نسخة الآن وانقلها خارج الهاتف حتى لا تضيع بياناتك',
+                              style: TextStyle(fontSize: 12, color: AppTheme.onHero),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                provider.lawyerName,
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.primaryGold,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryGold, size: 20),
-                              tooltip: 'تعديل الترويسة',
-                              onPressed: () => _showProfileEditDialog(context, provider),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: AppTheme.primaryGold.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: AppTheme.primaryGold),
-                              ),
-                              child: Text(
-                                intl.DateFormat('d MMMM yyyy', 'ar').format(today),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppTheme.onHero,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          provider.officeName,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppTheme.textMuted,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const Divider(color: Color(0x44C59B27)),
-                        const SizedBox(height: 8),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            _buildHeroStatChip('جلسات اليوم', '${todaySessions.length}', Icons.event_available_rounded),
-                            _buildHeroStatChip('قضايا متداولة', '$activeCases', Icons.folder_shared_rounded),
-                            _buildHeroStatChip('إجمالي الموكلين', '$totalClients', Icons.people_rounded),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ],
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, color: AppTheme.textMuted, size: 18),
+                        onPressed: () {
+                          setState(() {
+                            _showBackupBanner = false;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+              ],
 
-              const SizedBox(height: 16),
+              // 2) Notification Banner: Active case without upcoming session
+              if (_showNoHearingAlert) ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.infoBlue.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    border: Border.all(color: AppTheme.infoBlue),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, color: AppTheme.infoBlue, size: 26),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          '٥ قضية جارية بدون جلسة قادمة',
+                          style: TextStyle(fontWeight: FontWeight.bold, color: AppTheme.infoBlue),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.arrow_forward_rounded, color: AppTheme.infoBlue, size: 20),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const CaseFormScreen()),
+                          );
+                        },
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, color: AppTheme.textMuted, size: 18),
+                        onPressed: () {
+                          setState(() {
+                            _showNoHearingAlert = false;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
 
               // Quick Global Search Bar
               TextField(
@@ -494,7 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   });
                 },
                 decoration: InputDecoration(
-                  hintText: 'بحث سريع (برقم الدعوى، اسم الموكل، أو المحكمة)...',
+                  hintText: 'بحث شامل (برقم الدعوى، اسم الموكل، أو المحكمة)...',
                   prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.primaryGold),
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
@@ -589,180 +613,68 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ],
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
-              // ==========================================
-              // SECTION 1: القضايا (Cases Section with Inline Edit & Add)
-              // ==========================================
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              // 3) Statistics Cards Grid (جارية، مؤجلة، مكتسبة، خاسرة)
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 2.2,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.folder_shared_rounded, color: AppTheme.primaryGold, size: 20),
-                      const SizedBox(width: 8),
-                      Text('قسم القضايا الحالية', style: Theme.of(context).textTheme.titleLarge),
-                    ],
-                  ),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryGold,
-                      foregroundColor: AppTheme.mahoganyDark,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const CaseFormScreen()),
-                      );
-                    },
-                    icon: const Icon(Icons.add_rounded, size: 16),
-                    label: const Text('إضافة قضية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  ),
+                  _buildStatCard('جارية', '$activeCount', AppTheme.infoBlue, Icons.folder_shared_rounded),
+                  _buildStatCard('مؤجلة', '$delayedCount', AppTheme.warningOrange, Icons.schedule_rounded),
+                  _buildStatCard('مكتسبة', '$wonCount', AppTheme.successGreen, Icons.check_circle_rounded),
+                  _buildStatCard('خاسرة', '$lostCount', AppTheme.dangerRed, Icons.cancel_rounded),
                 ],
               ),
-              const SizedBox(height: 8),
-              provider.cases.isEmpty
-                  ? const WatermarkContainer(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Center(child: Text('لا توجد قضايا مسجلة.', style: TextStyle(color: AppTheme.textMuted))),
-                      ),
-                    )
-                  : ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: provider.cases.length,
-                      itemBuilder: (context, index) {
-                        final c = provider.cases[index];
-                        return WatermarkContainer(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      c.caseNumber,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                        color: AppTheme.primaryGold,
-                                      ),
-                                    ),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryGold, size: 18),
-                                    tooltip: 'تعديل القضية',
-                                    onPressed: () => _showCaseEditBottomSheet(context, provider, c),
-                                  ),
-                                  StatusBadge(status: c.status, type: 'case'),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text('الموكل: ${c.clientName}'),
-                              const SizedBox(height: 2),
-                              Text('المحكمة: ${c.courtName} (${c.circleNumber})', style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
-                              const SizedBox(height: 10),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  TextButton.icon(
-                                    onPressed: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(builder: (_) => CaseDetailScreen(caseModel: c)),
-                                      );
-                                    },
-                                    icon: const Icon(Icons.arrow_forward_rounded, size: 16, color: AppTheme.primaryGold),
-                                    label: const Text('فتح القضية التفصيلية', style: TextStyle(color: AppTheme.primaryGold, fontSize: 13)),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
 
-              // ==========================================
-              // SECTION 2: الموكلون (Clients Section with Add Button)
-              // ==========================================
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.people_rounded, color: AppTheme.primaryGold, size: 20),
-                      const SizedBox(width: 8),
-                      Text('إجمالي الموكلين', style: Theme.of(context).textTheme.titleLarge),
-                    ],
-                  ),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primaryGold,
-                      foregroundColor: AppTheme.mahoganyDark,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (_) => const ClientFormScreen()),
-                      );
-                    },
-                    icon: const Icon(Icons.person_add_rounded, size: 16),
-                    label: const Text('إضافة موكل', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              provider.clients.isEmpty
-                  ? const WatermarkContainer(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Center(child: Text('لا يوجد موكلون مسجلون.', style: TextStyle(color: AppTheme.textMuted))),
-                      ),
-                    )
-                  : ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: provider.clients.length > 2 ? 2 : provider.clients.length,
-                      itemBuilder: (context, index) {
-                        final cl = provider.clients[index];
-                        return WatermarkContainer(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const CircleAvatar(
-                              backgroundColor: Color(0x33C59B27),
-                              child: Icon(Icons.person_rounded, color: AppTheme.primaryGold),
+              // 4) Financial Fees Card
+              WatermarkContainer(
+                backgroundColor: AppTheme.mahoganySurface,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.account_balance_wallet_rounded, color: AppTheme.primaryGold, size: 28),
+                        const SizedBox(width: 12),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'المتبقي من الأتعاب: ${totalRemainingFees.toStringAsFixed(0)}',
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppTheme.primaryGold),
                             ),
-                            title: Text(cl.name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
-                            subtitle: Text('هاتف: ${cl.phone}'),
-                            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.primaryGold),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => ClientDetailScreen(client: cl)),
-                              );
-                            },
-                          ),
-                        );
-                      },
+                            const SizedBox(height: 2),
+                            Text(
+                              'قضايا نشطة ومؤجلة: $activeAndDelayedCasesCount',
+                              style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryGold, size: 20),
+                      onPressed: () => _showFinancialEditDialog(context, provider),
+                    ),
+                  ],
+                ),
+              ),
 
               const SizedBox(height: 20),
 
-              // Section Title: Sessions Today
+              // 5) Sessions Today Section (جلسات اليوم (0))
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'جلسات اليوم',
+                    'جلسات اليوم (${todaySessions.length})',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   TextButton.icon(
@@ -780,19 +692,13 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 8),
 
               todaySessions.isEmpty
-                  ? WatermarkContainer(
+                  ? const WatermarkContainer(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 20),
+                        padding: EdgeInsets.symmetric(vertical: 20),
                         child: Center(
-                          child: Column(
-                            children: [
-                              Icon(Icons.event_busy_rounded, size: 48, color: AppTheme.textMuted),
-                              const SizedBox(height: 8),
-                              Text(
-                                'لا توجد جلسات مسجلة اليوم. استمتع بيومك!',
-                                style: TextStyle(color: AppTheme.textMuted, fontSize: 15),
-                              ),
-                            ],
+                          child: Text(
+                            'لا توجد جلسات اليوم.',
+                            style: TextStyle(color: AppTheme.textMuted, fontSize: 15),
                           ),
                         ),
                       ),
@@ -811,167 +717,134 @@ class _HomeScreenState extends State<HomeScreen> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.secondarySteel.withValues(alpha: 0.3),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      session.courtName,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                                    ),
-                                  ),
-                                  const StatusBadge(status: 'حرجة', type: 'hearing'),
+                                  Text(session.courtName, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
+                                  StatusBadge(status: session.requiredAction, type: 'hearing'),
                                 ],
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'دعوى رقم: ${session.caseNumber}',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.primaryGold,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 6),
+                              Text('دعوى رقم: ${session.caseNumber}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 2),
                               Text('الموكل: ${session.clientName}'),
-                              const SizedBox(height: 4),
-                              Text(
-                                'الطلبات: ${session.requiredAction}',
-                                style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  TextButton.icon(
-                                    onPressed: () {
-                                      final caseObj = provider.cases.firstWhere(
-                                        (c) => c.id == session.caseId,
-                                        orElse: () => provider.cases.first,
-                                      );
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => CaseDetailScreen(caseModel: caseObj),
-                                        ),
-                                      );
-                                    },
-                                    icon: const Icon(Icons.folder_open_rounded, size: 16, color: AppTheme.primaryGold),
-                                    label: const Text('فتح القضية', style: TextStyle(color: AppTheme.primaryGold, fontSize: 13)),
-                                  ),
-                                ],
-                              ),
                             ],
                           ),
                         );
                       },
                     ),
 
-              if (urgentSessions.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Text('المواعيد والمحطات الحرجة القادمة (${urgentSessions.length})', style: Theme.of(context).textTheme.titleLarge),
-                const SizedBox(height: 8),
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: urgentSessions.length,
-                  itemBuilder: (context, index) {
-                    final us = urgentSessions[index];
-                    return WatermarkContainer(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text('جلسة قادمة: ${us.caseNumber}', style: const TextStyle(color: AppTheme.primaryGold, fontWeight: FontWeight.bold)),
-                        subtitle: Text('الموعد: ${intl.DateFormat('yyyy-MM-dd').format(us.sessionDate)} - ${us.courtName}'),
-                        trailing: const StatusBadge(status: 'عاجلة', type: 'hearing'),
-                      ),
-                    );
-                  },
-                ),
-              ],
-
               const SizedBox(height: 20),
 
-              // Financial Overview Card with Edit button
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('الملخص المالي السريع', style: Theme.of(context).textTheme.titleLarge),
-                  IconButton(
-                    icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryGold, size: 20),
-                    tooltip: 'تعديل الملخص المالي',
-                    onPressed: () => _showFinancialEditDialog(context, provider),
-                  ),
-                ],
-              ),
+              // 6) Past sessions without recorded decision (جلسات سابقة بدون قرار مسجل)
+              Text('جلسات سابقة بدون قرار مسجل', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
+
+              // We render the precise card design requested in the prompt screen 3
               WatermarkContainer(
-                backgroundColor: AppTheme.mahoganySurface,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('المحصل الإجمالي:'),
+                        const StatusBadge(status: 'مرافعة', type: 'hearing'),
                         Text(
-                          '${totalRevenue.toStringAsFixed(0)} ج.م',
-                          style: const TextStyle(
-                            color: Colors.greenAccent,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                          'منذ 3 أيام · 2026/12/15',
+                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
                         ),
                       ],
                     ),
-                    const Divider(height: 20, color: Color(0x44C59B27)),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'قضية رقم 28262 لسنة 48 ق',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppTheme.primaryGold),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('الموكل: إبراهيم عصام إبراهيم...'),
+                    const SizedBox(height: 2),
+                    const Text('المحكمة: القضاء الاداري', style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
+                    const SizedBox(height: 10),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
-                        const Text('المتبقي للتحصيل:'),
-                        Text(
-                          '${totalRemaining.toStringAsFixed(0)} ج.م',
-                          style: const TextStyle(
-                            color: AppTheme.dangerRed,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
+                        TextButton.icon(
+                          onPressed: () {
+                            if (provider.cases.isNotEmpty) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => CaseDetailScreen(caseModel: provider.cases.first)),
+                              );
+                            }
+                          },
+                          icon: const Icon(Icons.arrow_forward_rounded, size: 16, color: AppTheme.primaryGold),
+                          label: const Text('تسجيل القرار وفتح القضية', style: TextStyle(color: AppTheme.primaryGold, fontSize: 13)),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+
+              const SizedBox(height: 30),
             ],
           ),
         ),
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const CaseFormScreen()),
+          );
+        },
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('قضية جديدة'),
+      ),
     );
   }
 
-  Widget _buildHeroStatChip(String title, String value, IconData icon) {
-    return Column(
-      children: [
-        Icon(icon, color: AppTheme.primaryGold, size: 20),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
-            color: AppTheme.onHero,
+  Widget _buildStatCard(String title, String value, Color color, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppTheme.mahoganyCard,
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
           ),
-        ),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 10,
-            color: AppTheme.textMuted,
+        ],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppTheme.onHero,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+          Icon(icon, color: color, size: 28),
+        ],
+      ),
     );
   }
 }

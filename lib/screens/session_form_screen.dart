@@ -16,13 +16,11 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
   final _formKey = GlobalKey<FormState>();
   String? _selectedCaseId;
   DateTime _sessionDate = DateTime.now().add(const Duration(days: 1));
-  final _actionController = TextEditingController();
+  String _requiredAction = 'مرافعة';
   final _decisionController = TextEditingController();
-  String _priority = 'عادية'; // Mapping to hearingPriority enum
 
   @override
   void dispose() {
-    _actionController.dispose();
     _decisionController.dispose();
     super.dispose();
   }
@@ -34,7 +32,7 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('نموذج الإدخال السريع للجلسة/المهمة'),
+        title: const Text('إجدال / إضافة جلسة جديدة'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -42,7 +40,6 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
           child: Form(
             key: _formKey,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 DropdownButtonFormField<String>(
                   value: _selectedCaseId,
@@ -54,7 +51,7 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
                   items: cases.map((c) {
                     return DropdownMenuItem(
                       value: c.id,
-                      child: Text('${c.caseNumber} (${c.clientName})'),
+                      child: Text('${c.caseNumber} - ${c.clientName}'),
                     );
                   }).toList(),
                   onChanged: (val) {
@@ -66,62 +63,58 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
                 ),
                 const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
-                  value: _priority,
+                  value: _requiredAction,
                   dropdownColor: AppTheme.mahoganyCard,
                   decoration: const InputDecoration(
-                    labelText: 'درجة الأولوية (حسب العقد التأسيسي)',
+                    labelText: 'نوع الجلسة / الطلب القضائي',
                     border: OutlineInputBorder(),
                   ),
-                  items: ['عادية', 'عاجلة', 'حرجة'].map((p) {
-                    return DropdownMenuItem(value: p, child: Text(p));
+                  items: [
+                    'مرافعة',
+                    'حكم',
+                    'تأجيل لإعلان',
+                    'خبراء',
+                    'تحقيق',
+                    'موعد',
+                    'تقديم على شهادة',
+                    'معارضة',
+                    'استئناف',
+                    'نقض',
+                  ].map((act) {
+                    return DropdownMenuItem(value: act, child: Text(act));
                   }).toList(),
                   onChanged: (val) {
-                    if (val != null) setState(() => _priority = val);
+                    if (val != null) setState(() => _requiredAction = val);
                   },
                 ),
                 const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'تاريخ الجلسة: ${_sessionDate.year}-${_sessionDate.month}-${_sessionDate.day}',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        final picked = await showDatePicker(
-                          context: context,
-                          initialDate: _sessionDate,
-                          firstDate: DateTime(2020),
-                          lastDate: DateTime(2035),
-                        );
-                        if (picked != null) {
-                          setState(() {
-                            _sessionDate = picked;
-                          });
-                        }
-                      },
-                      icon: const Icon(Icons.date_range_rounded),
-                      label: const Text('تغيير التاريخ'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextFormField(
-                  controller: _actionController,
-                  decoration: const InputDecoration(
-                    labelText: 'الطلبات والمهام المطلوبة (إعلان، تقديم مستندات...)',
-                    border: OutlineInputBorder(),
+                ListTile(
+                  title: const Text('تاريخ الجلسة القادمة'),
+                  subtitle: Text('${_sessionDate.year}-${_sessionDate.month}-${_sessionDate.day}', style: const TextStyle(color: AppTheme.primaryGold, fontWeight: FontWeight.bold)),
+                  trailing: const Icon(Icons.calendar_today_rounded, color: AppTheme.primaryGold),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                    side: const BorderSide(color: Color(0x44C59B27)),
                   ),
-                  maxLines: 2,
-                  validator: (val) => val == null || val.isEmpty ? 'الرجاء إدخال الطلبات' : null,
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _sessionDate,
+                      firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                      lastDate: DateTime.now().add(const Duration(days: 365)),
+                    );
+                    if (picked != null) {
+                      setState(() {
+                        _sessionDate = picked;
+                      });
+                    }
+                  },
                 ),
                 const SizedBox(height: 16),
                 TextFormField(
                   controller: _decisionController,
                   decoration: const InputDecoration(
-                    labelText: 'القرار (إن وجد)',
+                    labelText: 'القرار السابق أو المطلوب تسجيله',
                     border: OutlineInputBorder(),
                   ),
                   maxLines: 2,
@@ -138,22 +131,22 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
                     onPressed: () {
                       if (_formKey.currentState!.validate() && _selectedCaseId != null) {
                         final caseObj = cases.firstWhere((c) => c.id == _selectedCaseId);
-                        final newSession = SessionModel(
+                        final session = SessionModel(
                           id: const Uuid().v4(),
                           caseId: caseObj.id,
                           caseNumber: caseObj.caseNumber,
                           clientName: caseObj.clientName,
                           courtName: caseObj.courtName,
                           sessionDate: _sessionDate,
-                          requiredAction: '${_actionController.text} [أولوية: $_priority]',
+                          requiredAction: _requiredAction,
                           decision: _decisionController.text,
                           isCompleted: false,
                         );
 
-                        provider.addSession(newSession);
+                        provider.addSession(session);
                         Navigator.pop(context);
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('تمت إضافة الجلسة بنجاح')),
+                          const SnackBar(content: Text('تم إدراج الجلسة في الأجندة بنجاح')),
                         );
                       }
                     },

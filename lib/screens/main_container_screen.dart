@@ -4,6 +4,7 @@ import 'home_screen.dart';
 import 'sessions_screen.dart';
 import 'cases_screen.dart';
 import 'clients_screen.dart';
+import 'financials_screen.dart';
 
 class MainContainerScreen extends StatefulWidget {
   const MainContainerScreen({super.key});
@@ -13,13 +14,14 @@ class MainContainerScreen extends StatefulWidget {
 }
 
 class _MainContainerScreenState extends State<MainContainerScreen> {
-  int _currentIndex = 3; // الرئيسية الافتراضية
+  int _currentIndex = 0; // الرئيسية
 
   final List<Widget> _screens = const [
-    CasesScreen(),
-    ClientsScreen(),
-    SessionsScreen(),
     HomeScreen(),
+    CasesScreen(),
+    SessionsScreen(),
+    ClientsScreen(),
+    FinancialsScreen(),
   ];
 
   @override
@@ -44,20 +46,24 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
           },
           items: const [
             BottomNavigationBarItem(
-              icon: Icon(Icons.folder_shared_rounded),
-              label: 'قضايا',
+              icon: Icon(Icons.dashboard_rounded),
+              label: 'الرئيسية',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.people_rounded),
-              label: 'موكلون',
+              icon: Icon(Icons.folder_shared_rounded),
+              label: 'القضايا',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.event_note_rounded),
               label: 'الأجندة',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard_rounded),
-              label: 'الرئيسية',
+              icon: Icon(Icons.people_rounded),
+              label: 'الموكلون',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.account_balance_wallet_rounded),
+              label: 'المكتبة/المالية',
             ),
           ],
         ),
