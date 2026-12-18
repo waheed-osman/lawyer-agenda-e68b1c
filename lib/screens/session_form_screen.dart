@@ -18,6 +18,7 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
   DateTime _sessionDate = DateTime.now().add(const Duration(days: 1));
   final _actionController = TextEditingController();
   final _decisionController = TextEditingController();
+  String _priority = 'عادية'; // Mapping to hearingPriority enum
 
   @override
   void dispose() {
@@ -33,7 +34,7 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إضافة جلسة جديدة'),
+        title: const Text('نموذج الإدخال السريع للجلسة/المهمة'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -62,6 +63,21 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
                     });
                   },
                   validator: (val) => val == null ? 'الرجاء اختيار القضية' : null,
+                ),
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  value: _priority,
+                  dropdownColor: AppTheme.mahoganyCard,
+                  decoration: const InputDecoration(
+                    labelText: 'درجة الأولوية (حسب العقد التأسيسي)',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: ['عادية', 'عاجلة', 'حرجة'].map((p) {
+                    return DropdownMenuItem(value: p, child: Text(p));
+                  }).toList(),
+                  onChanged: (val) {
+                    if (val != null) setState(() => _priority = val);
+                  },
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -129,7 +145,7 @@ class _SessionFormScreenState extends State<SessionFormScreen> {
                           clientName: caseObj.clientName,
                           courtName: caseObj.courtName,
                           sessionDate: _sessionDate,
-                          requiredAction: _actionController.text,
+                          requiredAction: '${_actionController.text} [أولوية: $_priority]',
                           decision: _decisionController.text,
                           isCompleted: false,
                         );

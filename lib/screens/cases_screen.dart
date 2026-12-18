@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../providers/app_provider.dart';
 import '../widgets/watermark_container.dart';
+import '../widgets/status_badge.dart';
 import 'case_detail_screen.dart';
 import 'case_form_screen.dart';
 
@@ -66,14 +67,7 @@ class CasesScreen extends StatelessWidget {
                                   style: const TextStyle(fontSize: 11, color: AppTheme.primaryGold, fontWeight: FontWeight.bold),
                                 ),
                               ),
-                              Text(
-                                caseObj.status,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: caseObj.status == 'متداولة' ? Colors.greenAccent : AppTheme.textMuted,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                              StatusBadge(status: caseObj.status, type: 'case'),
                             ],
                           ),
                           const SizedBox(height: 10),

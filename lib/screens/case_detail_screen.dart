@@ -4,6 +4,7 @@ import '../core/app_theme.dart';
 import '../models/case_model.dart';
 import '../providers/app_provider.dart';
 import '../widgets/watermark_container.dart';
+import '../widgets/status_badge.dart';
 
 class CaseDetailScreen extends StatelessWidget {
   final CaseModel caseModel;
@@ -21,7 +22,7 @@ class CaseDetailScreen extends StatelessWidget {
         title: Text('تفاصيل القضية ${caseModel.caseNumber}'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_forever_rounded, color: AppTheme.accentRed),
+            icon: const Icon(Icons.delete_forever_rounded, color: AppTheme.dangerRed),
             onPressed: () {
               provider.deleteCase(caseModel.id);
               Navigator.pop(context);
@@ -46,7 +47,7 @@ class CaseDetailScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(caseModel.caseType, style: const TextStyle(color: AppTheme.primaryGold, fontWeight: FontWeight.bold)),
-                        Text(caseModel.status, style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold)),
+                        StatusBadge(status: caseModel.status, type: 'case'),
                       ],
                     ),
                     const Divider(color: Color(0x44C59B27), height: 20),
@@ -65,7 +66,7 @@ class CaseDetailScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
-              Text('جلسات القضية', style: Theme.of(context).textTheme.titleLarge),
+              Text('التسلسل الزمني للجلسات والقرارات', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               sessions.isEmpty
                   ? const Text('لا توجد جلسات مسجلة لهذه القضية.', style: TextStyle(color: AppTheme.textMuted))
@@ -80,17 +81,23 @@ class CaseDetailScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${s.sessionDate.year}-${s.sessionDate.month}-${s.sessionDate.day}', style: const TextStyle(color: AppTheme.primaryGold, fontWeight: FontWeight.bold)),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text('${s.sessionDate.year}-${s.sessionDate.month}-${s.sessionDate.day}', style: const TextStyle(color: AppTheme.primaryGold, fontWeight: FontWeight.bold)),
+                                  StatusBadge(status: s.isCompleted ? 'مكتمل' : 'قيد الانتظار', type: 'deadline'),
+                                ],
+                              ),
                               const SizedBox(height: 4),
-                              Text('الطلبات: ${s.requiredAction}'),
-                              if (s.decision.isNotEmpty) Text('القرار: ${s.decision}', style: const TextStyle(color: Colors.white70)),
+                              Text('الطلبات والمهام: ${s.requiredAction}'),
+                              if (s.decision.isNotEmpty) Text('القرار القضائي: ${s.decision}', style: const TextStyle(color: Colors.white70)),
                             ],
                           ),
                         );
                       },
                     ),
               const SizedBox(height: 20),
-              Text('المعاملات المالية للقضية', style: Theme.of(context).textTheme.titleLarge),
+              Text('المرفقات والملاحظات المالية', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               financials.isEmpty
                   ? const Text('لا توجد معاملات مالية مسجلة.', style: TextStyle(color: AppTheme.textMuted))

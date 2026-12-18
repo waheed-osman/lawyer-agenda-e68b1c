@@ -4,11 +4,27 @@ import 'package:intl/intl.dart' as intl;
 import '../core/app_theme.dart';
 import '../providers/app_provider.dart';
 import '../widgets/watermark_container.dart';
+import '../widgets/status_badge.dart';
 import 'session_form_screen.dart';
 import 'case_detail_screen.dart';
+import 'cases_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -16,12 +32,27 @@ class HomeScreen extends StatelessWidget {
     final today = DateTime.now();
     final todayString = intl.DateFormat('yyyy-MM-dd').format(today);
 
+    // Filter sessions for today
     final todaySessions = provider.sessions.where((s) {
       return intl.DateFormat('yyyy-MM-dd').format(s.sessionDate) == todayString;
     }).toList();
 
+    // Critical hearings or upcoming urgent items
+    final urgentSessions = provider.sessions.where((s) {
+      return s.sessionDate.isAfter(today) && s.sessionDate.difference(today).inDays <= 3;
+    }).toList();
+
     final totalClients = provider.clients.length;
     final activeCases = provider.cases.where((c) => c.status == 'متداولة').length;
+
+    // Search filtering across cases and clients
+    final searchResultsCases = _searchQuery.isEmpty
+        ? <dynamic>[]
+        : provider.cases.where((c) =>
+            c.caseNumber.contains(_searchQuery) ||
+            c.clientName.contains(_searchQuery) ||
+            c.courtName.contains(_searchQuery) ||
+            c.opponentName.contains(_searchQuery)).toList();
 
     double totalRevenue = 0;
     double totalRemaining = 0;
@@ -120,6 +151,79 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
 
+              const SizedBox(height: 20),
+
+              // Quick Global Search Bar (Stage 2 Requirement)
+              TextField(
+                controller: _searchController,
+                onChanged: (val) {
+                  setState(() {
+                    _searchQuery = val.trim();
+                  });
+                },
+                decoration: InputDecoration(
+                  hintText: 'بحث سريع (برقم الدعوى، اسم الموكل، أو المحكمة)...',
+                  prefixIcon: const Icon(Icons.search_rounded, color: AppTheme.primaryGold),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear_rounded, color: AppTheme.textMuted),
+                          onPressed: () {
+                            setState(() {
+                              _searchController.clear();
+                              _searchQuery = '';
+                            });
+                          },
+                        )
+                      : null,
+                  filled: true,
+                  fillColor: AppTheme.mahoganyCard,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    borderSide: const BorderSide(color: Color(0x44C59B27)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+                    borderSide: const BorderSide(color: Color(0x44C59B27)),
+                  ),
+                ),
+              ),
+
+              if (_searchQuery.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text('نتائج البحث عن: "$_searchQuery"', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                searchResultsCases.isEmpty
+                    ? const WatermarkContainer(
+                        child: Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Center(child: Text('لا توجد نتائج مطابقة لبحثك.', style: TextStyle(color: AppTheme.textMuted))),
+                        ),
+                      )
+                    : ListView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: searchResultsCases.length,
+                        itemBuilder: (context, index) {
+                          final c = searchResultsCases[index];
+                          return WatermarkContainer(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(c.caseNumber, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
+                              subtitle: Text('الموكل: ${c.clientName} | المحكمة: ${c.courtName}'),
+                              trailing: StatusBadge(status: c.status, type: 'case'),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => CaseDetailScreen(caseModel: c)),
+                                );
+                              },
+                            ),
+                          );
+                        },
+                      ),
+              ],
+
               const SizedBox(height: 24),
 
               // Section Title: Sessions Today
@@ -127,7 +231,7 @@ class HomeScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'جلسات اليوم العاجلة',
+                    'لوحة اليوم: الجلسات العاجلة',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   TextButton.icon(
@@ -187,18 +291,9 @@ class HomeScreen extends StatelessWidget {
                                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                                     ),
                                   ),
-                                  Chip(
-                                    label: Text(
-                                      session.isCompleted ? 'تمت' : 'قيد الانتظار',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: session.isCompleted ? Colors.greenAccent : AppTheme.primaryGold,
-                                      ),
-                                    ),
-                                    backgroundColor: session.isCompleted
-                                        ? Colors.green.withValues(alpha: 0.2)
-                                        : AppTheme.primaryGold.withValues(alpha: 0.15),
-                                    visualDensity: VisualDensity.compact,
+                                  StatusBadge(
+                                    status: session.isCompleted ? 'مكتمل' : 'حرجة',
+                                    type: session.isCompleted ? 'deadline' : 'hearing',
                                   ),
                                 ],
                               ),
@@ -246,6 +341,29 @@ class HomeScreen extends StatelessWidget {
                       },
                     ),
 
+              if (urgentSessions.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                Text('المواعيد والمحطات الحرجة القادمة (${urgentSessions.length})', style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                ListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: urgentSessions.length,
+                  itemBuilder: (context, index) {
+                    final us = urgentSessions[index];
+                    return WatermarkContainer(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('جلسة قادمة: ${us.caseNumber}', style: const TextStyle(color: AppTheme.primaryGold, fontWeight: FontWeight.bold)),
+                        subtitle: Text('الموعد: ${intl.DateFormat('yyyy-MM-dd').format(us.sessionDate)} - ${us.courtName}'),
+                        trailing: const StatusBadge(status: 'عاجلة', type: 'hearing'),
+                      ),
+                    );
+                  },
+                ),
+              ],
+
               const SizedBox(height: 24),
 
               // Financial Overview Card
@@ -277,7 +395,7 @@ class HomeScreen extends StatelessWidget {
                         Text(
                           '${totalRemaining.toStringAsFixed(0)} ج.م',
                           style: const TextStyle(
-                            color: AppTheme.accentRed,
+                            color: AppTheme.dangerRed,
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
                           ),

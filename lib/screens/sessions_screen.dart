@@ -4,6 +4,7 @@ import 'package:intl/intl.dart' as intl;
 import '../core/app_theme.dart';
 import '../providers/app_provider.dart';
 import '../widgets/watermark_container.dart';
+import '../widgets/status_badge.dart';
 import 'session_form_screen.dart';
 
 class SessionsScreen extends StatelessWidget {
@@ -14,7 +15,7 @@ class SessionsScreen extends StatelessWidget {
     final provider = Provider.of<AppProvider>(context);
     final sessions = provider.sessions;
 
-    // Sort sessions by date descending or ascending
+    // Sort sessions by date ascending
     sessions.sort((a, b) => a.sessionDate.compareTo(b.sessionDate));
 
     return Scaffold(
@@ -65,7 +66,7 @@ class SessionsScreen extends StatelessWidget {
                               ],
                             ),
                             IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.accentRed, size: 20),
+                              icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.dangerRed, size: 20),
                               onPressed: () {
                                 provider.deleteSession(session.id);
                                 ScaffoldMessenger.of(context).showSnackBar(
@@ -77,9 +78,15 @@ class SessionsScreen extends StatelessWidget {
                         ),
                         const Divider(color: Color(0x33C59B27)),
                         const SizedBox(height: 4),
-                        Text(
-                          'دعوى رقم: ${session.caseNumber}',
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'دعوى رقم: ${session.caseNumber}',
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                            const StatusBadge(status: 'عادية', type: 'hearing'),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Text('المحكمة: ${session.courtName}'),

@@ -4,6 +4,7 @@ import '../core/app_theme.dart';
 import '../models/client_model.dart';
 import '../providers/app_provider.dart';
 import '../widgets/watermark_container.dart';
+import '../widgets/status_badge.dart';
 
 class ClientDetailScreen extends StatelessWidget {
   final ClientModel client;
@@ -20,7 +21,7 @@ class ClientDetailScreen extends StatelessWidget {
         title: Text(client.name),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.accentRed),
+            icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.dangerRed),
             onPressed: () {
               provider.deleteClient(client.id);
               Navigator.pop(context);
@@ -59,9 +60,7 @@ class ClientDetailScreen extends StatelessWidget {
               Text('قضايا الموكل (${clientCases.length})', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
               clientCases.isEmpty
-                  .toString()
-                  .contains('true') // fallback check
-                  ? const Text('لا توجد قضايا مسجلة لهذا الموكل')
+                  ? const Text('لا توجد قضايا مسجلة لهذا الموكل', style: TextStyle(color: AppTheme.textMuted))
                   : ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
@@ -73,10 +72,15 @@ class ClientDetailScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(c.caseNumber, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(c.caseNumber, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
+                                  StatusBadge(status: c.status, type: 'case'),
+                                ],
+                              ),
                               const SizedBox(height: 4),
                               Text('المحكمة: ${c.courtName}'),
-                              Text('الحالة: ${c.status}', style: const TextStyle(color: Colors.greenAccent)),
                             ],
                           ),
                         );

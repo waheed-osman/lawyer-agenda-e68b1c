@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  // Classic Egyptian Legal Theme (Mahogany, Deep Navy, Gold, Cream)
+  // Classic Egyptian Legal Theme with Professional Design Tokens
   static const Color primaryGold = Color(0xFFC59B27);
   static const Color mahoganyDark = Color(0xFF1F120D);
   static const Color mahoganyCard = Color(0xFF2A1913);
   static const Color mahoganySurface = Color(0xFF352219);
   static const Color navyDeep = Color(0xFF101820);
   static const Color creamBackground = Color(0xFFF7F4EE);
-  static const Color accentRed = Color(0xFFD32F2F);
+  
+  // Semantic UI Tokens (Required for Stage 2)
+  static const Color successGreen = Color(0xFF2E7D32);
+  static const Color warningOrange = Color(0xFFED6C02);
+  static const Color dangerRed = Color(0xFFD32F2F);
+  static const Color infoBlue = Color(0xFF0288D1);
+  
   static const Color textDark = Color(0xFF2C2C2C);
   static const Color textMuted = Color(0xFFB0A8A0);
   static const Color onHero = Color(0xFFFFF8EC);
@@ -26,28 +32,30 @@ class AppTheme {
   static ThemeData get light {
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark, // Using dark luxurious tone for the lawyer theme
+      brightness: Brightness.dark,
       scaffoldBackgroundColor: mahoganyDark,
       primaryColor: primaryGold,
       colorScheme: const ColorScheme.dark(
         primary: primaryGold,
         secondary: primaryGold,
         surface: mahoganyCard,
-        error: accentRed,
+        error: dangerRed,
       ),
       textTheme: const TextTheme(
         titleLarge: TextStyle(
           fontSize: 20,
           fontWeight: FontWeight.bold,
           color: primaryGold,
+          fontFamily: 'Cairo',
         ),
         titleMedium: TextStyle(
           fontSize: 16,
-          fontWeight: FontWeight.bold,
+          fontWeight: FontWeight.w600,
           color: onHero,
+          fontFamily: 'Cairo',
         ),
-        bodyLarge: TextStyle(fontSize: 15, color: onHero),
-        bodyMedium: TextStyle(fontSize: 13, color: textMuted),
+        bodyLarge: TextStyle(fontSize: 15, color: onHero, fontFamily: 'Cairo'),
+        bodyMedium: TextStyle(fontSize: 13, color: textMuted, fontFamily: 'Cairo'),
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: mahoganyDark,
@@ -57,6 +65,7 @@ class AppTheme {
           color: primaryGold,
           fontSize: 18,
           fontWeight: FontWeight.bold,
+          fontFamily: 'Cairo',
         ),
         iconTheme: IconThemeData(color: primaryGold),
       ),
