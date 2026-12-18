@@ -5,6 +5,8 @@ import '../core/app_theme.dart';
 import '../providers/app_provider.dart';
 import '../models/case_model.dart';
 import '../models/client_model.dart';
+import '../models/session_model.dart';
+import '../models/financial_model.dart';
 import '../widgets/watermark_container.dart';
 import '../widgets/status_badge.dart';
 import 'session_form_screen.dart';
@@ -28,6 +30,318 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _showProfileEditDialog(BuildContext context, AppProvider provider) {
+    final lawyerController = TextEditingController(text: provider.lawyerName);
+    final officeController = TextEditingController(text: provider.officeName);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.mahoganySurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+            left: 16,
+            right: 16,
+            top: 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'تعديل بيانات المكتب والترويسة',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.primaryGold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: lawyerController,
+                decoration: const InputDecoration(
+                  labelText: 'اسم المحامي (مثال: أستاذ / أحمد المحامي)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: officeController,
+                decoration: const InputDecoration(
+                  labelText: 'اسم المكتب (مثال: مكتب النقض والاستشارات القانونية)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('إلغاء', style: TextStyle(color: AppTheme.textMuted)),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryGold,
+                      foregroundColor: AppTheme.mahoganyDark,
+                    ),
+                    onPressed: () {
+                      provider.updateProfile(lawyerController.text, officeController.text);
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('تم تحديث الترويسة بنجاح')),
+                      );
+                    },
+                    child: const Text('حفظ التعديلات', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showFinancialEditDialog(BuildContext context, AppProvider provider) {
+    double totalPaid = 0;
+    double totalRemaining = 0;
+    for (var f in provider.financials) {
+      totalPaid += f.paidAmount;
+      totalRemaining += f.remainingAmount;
+    }
+
+    final paidController = TextEditingController(text: totalPaid.toStringAsFixed(0));
+    final remainingController = TextEditingController(text: totalRemaining.toStringAsFixed(0));
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.mahoganySurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) {
+        return Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
+            left: 16,
+            right: 16,
+            top: 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'تعديل الملخص المالي السريع',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.primaryGold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: paidController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'المحصل الإجمالي (ج.م)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: remainingController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'المتبقي الإجمالي (ج.م)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('إلغاء', style: TextStyle(color: AppTheme.textMuted)),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryGold,
+                      foregroundColor: AppTheme.mahoganyDark,
+                    ),
+                    onPressed: () {
+                      final newPaid = double.tryParse(paidController.text) ?? totalPaid;
+                      final newRem = double.tryParse(remainingController.text) ?? totalRemaining;
+                      
+                      // Add a quick financial record to reflect the new totals
+                      final diff = newPaid - totalPaid;
+                      if (diff != 0 || provider.financials.isEmpty) {
+                        provider.addFinancial(
+                          FinancialModel(
+                            id: DateTime.now().millisecondsSinceEpoch.toString(),
+                            caseId: provider.cases.isNotEmpty ? provider.cases.first.id : 'c_general',
+                            caseNumber: provider.cases.isNotEmpty ? provider.cases.first.caseNumber : 'تعديل مالي',
+                            clientName: 'تسوية سريعة',
+                            totalAmount: newPaid + newRem,
+                            paidAmount: newPaid,
+                            date: DateTime.now(),
+                            description: 'تعديل يدوي للملخص المالي',
+                          ),
+                        );
+                      }
+
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('تم تحديث الملخص المالي بنجاح')),
+                      );
+                    },
+                    child: const Text('حفظ التعديل', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showCaseEditBottomSheet(BuildContext context, AppProvider provider, CaseModel caseObj) {
+    final caseNumberController = TextEditingController(text: caseObj.caseNumber);
+    final courtController = TextEditingController(text: caseObj.courtName);
+    final circleController = TextEditingController(text: caseObj.circleNumber);
+    final opponentController = TextEditingController(text: caseObj.opponentName);
+    final notesController = TextEditingController(text: caseObj.notes);
+    String selectedStatus = caseObj.status;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.mahoganySurface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.of(context).viewInsets.bottom,
+                left: 16,
+                right: 16,
+                top: 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'تعديل تفاصيل القضية: ${caseObj.caseNumber}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryGold,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: caseNumberController,
+                      decoration: const InputDecoration(labelText: 'رقم الدعوى', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: courtController,
+                      decoration: const InputDecoration(labelText: 'اسم المحكمة', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: circleController,
+                      decoration: const InputDecoration(labelText: 'رقم الدائرة', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: opponentController,
+                      decoration: const InputDecoration(labelText: 'اسم الخصم', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: selectedStatus,
+                      dropdownColor: AppTheme.mahoganyCard,
+                      decoration: const InputDecoration(labelText: 'حالة القضية', border: OutlineInputBorder()),
+                      items: ['متداولة', 'محكومة', 'معلقة', 'أرشيفية'].map((s) {
+                        return DropdownMenuItem(value: s, child: Text(s));
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) setModalState(() => selectedStatus = val);
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: notesController,
+                      maxLines: 2,
+                      decoration: const InputDecoration(labelText: 'ملاحظات قانونية', border: OutlineInputBorder()),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('إلغاء', style: TextStyle(color: AppTheme.textMuted)),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppTheme.primaryGold,
+                            foregroundColor: AppTheme.mahoganyDark,
+                          ),
+                          onPressed: () {
+                            final updated = CaseModel(
+                              id: caseObj.id,
+                              caseNumber: caseNumberController.text,
+                              courtName: courtController.text,
+                              circleNumber: circleController.text,
+                              clientId: caseObj.clientId,
+                              clientName: caseObj.clientName,
+                              opponentName: opponentController.text,
+                              caseType: caseObj.caseType,
+                              status: selectedStatus,
+                              notes: notesController.text,
+                            );
+                            provider.updateCase(updated);
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('تم تحديث القضية بنجاح')),
+                            );
+                          },
+                          child: const Text('حفظ التعديل', style: TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -79,19 +393,19 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Hero Header Card (Journal style with gold filigree vibe)
+              // Hero Header Card (Journal style with quick edit button)
               Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   gradient: AppTheme.heroGradient,
                   borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                  border: Border.all(color: AppTheme.primaryGold, width: 1.5),
+                  border: Border.all(color: AppTheme.primaryGold, width: 1.0),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x66000000),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
+                      blurRadius: 8,
+                      offset: Offset(0, 3),
                     ),
                   ],
                 ),
@@ -101,7 +415,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       top: -10,
                       left: -10,
                       child: Opacity(
-                        opacity: 0.08,
+                        opacity: 0.06,
                         child: Icon(Icons.gavel_rounded, size: 120, color: AppTheme.primaryGold),
                       ),
                     ),
@@ -111,25 +425,32 @@ class _HomeScreenState extends State<HomeScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              provider.lawyerName,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.primaryGold,
+                            Expanded(
+                              child: Text(
+                                provider.lawyerName,
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.primaryGold,
+                                ),
                               ),
                             ),
+                            IconButton(
+                              icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryGold, size: 20),
+                              tooltip: 'تعديل الترويسة',
+                              onPressed: () => _showProfileEditDialog(context, provider),
+                            ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                               decoration: BoxDecoration(
                                 color: AppTheme.primaryGold.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(20),
+                                borderRadius: BorderRadius.circular(16),
                                 border: Border.all(color: AppTheme.primaryGold),
                               ),
                               child: Text(
-                                intl.DateFormat('EEEE, d MMMM yyyy', 'ar').format(today),
+                                intl.DateFormat('d MMMM yyyy', 'ar').format(today),
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11,
                                   color: AppTheme.onHero,
                                   fontWeight: FontWeight.bold,
                                 ),
@@ -137,17 +458,17 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         Text(
                           provider.officeName,
                           style: TextStyle(
-                            fontSize: 14,
+                            fontSize: 13,
                             color: AppTheme.textMuted,
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        const Divider(color: Color(0x44C59B27)),
                         const SizedBox(height: 12),
+                        const Divider(color: Color(0x44C59B27)),
+                        const SizedBox(height: 8),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: [
@@ -162,7 +483,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
 
               // Quick Global Search Bar
               TextField(
@@ -190,11 +511,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   fillColor: AppTheme.mahoganyCard,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                    borderSide: const BorderSide(color: Color(0x44C59B27)),
+                    borderSide: const BorderSide(color: Color(0x44C59B27), width: 1.0),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                    borderSide: const BorderSide(color: Color(0x44C59B27)),
+                    borderSide: const BorderSide(color: Color(0x44C59B27), width: 1.0),
                   ),
                 ),
               ),
@@ -268,26 +589,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ],
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               // ==========================================
-              // SECTION 1: القضايا (Cases Section with Add Button)
+              // SECTION 1: القضايا (Cases Section with Inline Edit & Add)
               // ==========================================
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.folder_shared_rounded, color: AppTheme.primaryGold, size: 22),
+                      const Icon(Icons.folder_shared_rounded, color: AppTheme.primaryGold, size: 20),
                       const SizedBox(width: 8),
-                      Text('قسم القضايا', style: Theme.of(context).textTheme.titleLarge),
+                      Text('قسم القضايا الحالية', style: Theme.of(context).textTheme.titleLarge),
                     ],
                   ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primaryGold,
                       foregroundColor: AppTheme.mahoganyDark,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     ),
                     onPressed: () {
                       Navigator.push(
@@ -295,12 +616,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         MaterialPageRoute(builder: (_) => const CaseFormScreen()),
                       );
                     },
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: const Text('إضافة قضية', style: TextStyle(fontWeight: FontWeight.bold)),
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('إضافة قضية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               provider.cases.isEmpty
                   ? const WatermarkContainer(
                       child: Padding(
@@ -311,28 +632,62 @@ class _HomeScreenState extends State<HomeScreen> {
                   : ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: provider.cases.length > 3 ? 3 : provider.cases.length, // Show latest 3 cases in quick view
+                      itemCount: provider.cases.length,
                       itemBuilder: (context, index) {
                         final c = provider.cases[index];
                         return WatermarkContainer(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(c.caseNumber, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
-                            subtitle: Text('الموكل: ${c.clientName} | المحكمة: ${c.courtName}'),
-                            trailing: StatusBadge(status: c.status, type: 'case'),
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(builder: (_) => CaseDetailScreen(caseModel: c)),
-                              );
-                            },
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      c.caseNumber,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppTheme.primaryGold,
+                                      ),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryGold, size: 18),
+                                    tooltip: 'تعديل القضية',
+                                    onPressed: () => _showCaseEditBottomSheet(context, provider, c),
+                                  ),
+                                  StatusBadge(status: c.status, type: 'case'),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text('الموكل: ${c.clientName}'),
+                              const SizedBox(height: 2),
+                              Text('المحكمة: ${c.courtName} (${c.circleNumber})', style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
+                              const SizedBox(height: 10),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(builder: (_) => CaseDetailScreen(caseModel: c)),
+                                      );
+                                    },
+                                    icon: const Icon(Icons.arrow_forward_rounded, size: 16, color: AppTheme.primaryGold),
+                                    label: const Text('فتح القضية التفصيلية', style: TextStyle(color: AppTheme.primaryGold, fontSize: 13)),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         );
                       },
                     ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               // ==========================================
               // SECTION 2: الموكلون (Clients Section with Add Button)
@@ -342,16 +697,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.people_rounded, color: AppTheme.primaryGold, size: 22),
+                      const Icon(Icons.people_rounded, color: AppTheme.primaryGold, size: 20),
                       const SizedBox(width: 8),
-                      Text('قسم الموكلون', style: Theme.of(context).textTheme.titleLarge),
+                      Text('إجمالي الموكلين', style: Theme.of(context).textTheme.titleLarge),
                     ],
                   ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.primaryGold,
                       foregroundColor: AppTheme.mahoganyDark,
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     ),
                     onPressed: () {
                       Navigator.push(
@@ -359,12 +714,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         MaterialPageRoute(builder: (_) => const ClientFormScreen()),
                       );
                     },
-                    icon: const Icon(Icons.person_add_rounded, size: 18),
-                    label: const Text('إضافة موكل', style: TextStyle(fontWeight: FontWeight.bold)),
+                    icon: const Icon(Icons.person_add_rounded, size: 16),
+                    label: const Text('إضافة موكل', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               provider.clients.isEmpty
                   ? const WatermarkContainer(
                       child: Padding(
@@ -375,7 +730,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   : ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: provider.clients.length > 3 ? 3 : provider.clients.length, // Show latest 3 clients in quick view
+                      itemCount: provider.clients.length > 2 ? 2 : provider.clients.length,
                       itemBuilder: (context, index) {
                         final cl = provider.clients[index];
                         return WatermarkContainer(
@@ -388,6 +743,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             title: Text(cl.name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
                             subtitle: Text('هاتف: ${cl.phone}'),
+                            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: AppTheme.primaryGold),
                             onTap: () {
                               Navigator.push(
                                 context,
@@ -399,14 +755,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       },
                     ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
               // Section Title: Sessions Today
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'لوحة اليوم: الجلسات العاجلة',
+                    'جلسات اليوم',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   TextButton.icon(
@@ -416,7 +772,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         MaterialPageRoute(builder: (_) => const SessionFormScreen()),
                       );
                     },
-                    icon: const Icon(Icons.add_rounded, color: AppTheme.primaryGold),
+                    icon: const Icon(Icons.add_rounded, color: AppTheme.primaryGold, size: 18),
                     label: const Text('إضافة جلسة', style: TextStyle(color: AppTheme.primaryGold)),
                   ),
                 ],
@@ -426,15 +782,15 @@ class _HomeScreenState extends State<HomeScreen> {
               todaySessions.isEmpty
                   ? WatermarkContainer(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        padding: const EdgeInsets.symmetric(vertical: 20),
                         child: Center(
                           child: Column(
                             children: [
-                              Icon(Icons.event_busy_rounded, size: 54, color: AppTheme.textMuted),
-                              const SizedBox(height: 12),
+                              Icon(Icons.event_busy_rounded, size: 48, color: AppTheme.textMuted),
+                              const SizedBox(height: 8),
                               Text(
                                 'لا توجد جلسات مسجلة اليوم. استمتع بيومك!',
-                                style: TextStyle(color: AppTheme.textMuted, fontSize: 16),
+                                style: TextStyle(color: AppTheme.textMuted, fontSize: 15),
                               ),
                             ],
                           ),
@@ -448,7 +804,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       itemBuilder: (context, index) {
                         final session = todaySessions[index];
                         return WatermarkContainer(
-                          margin: const EdgeInsets.only(bottom: 12),
+                          margin: const EdgeInsets.only(bottom: 10),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -456,23 +812,20 @@ class _HomeScreenState extends State<HomeScreen> {
                                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: AppTheme.secondarySteel.withValues(alpha: 0.3),
-                                      borderRadius: BorderRadius.circular(8),
+                                      borderRadius: BorderRadius.circular(6),
                                     ),
                                     child: Text(
                                       session.courtName,
-                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                                     ),
                                   ),
-                                  StatusBadge(
-                                    status: session.isCompleted ? 'مكتمل' : 'حرجة',
-                                    type: session.isCompleted ? 'deadline' : 'hearing',
-                                  ),
+                                  const StatusBadge(status: 'حرجة', type: 'hearing'),
                                 ],
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 8),
                               Text(
                                 'دعوى رقم: ${session.caseNumber}',
                                 style: const TextStyle(
@@ -488,7 +841,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 'الطلبات: ${session.requiredAction}',
                                 style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
@@ -506,7 +859,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       );
                                     },
                                     icon: const Icon(Icons.folder_open_rounded, size: 16, color: AppTheme.primaryGold),
-                                    label: const Text('فتح القضية', style: TextStyle(color: AppTheme.primaryGold)),
+                                    label: const Text('فتح القضية', style: TextStyle(color: AppTheme.primaryGold, fontSize: 13)),
                                   ),
                                 ],
                               ),
@@ -539,11 +892,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ],
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
 
-              // Financial Overview Card
-              Text('الملخص المالي السريع', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 12),
+              // Financial Overview Card with Edit button
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('الملخص المالي السريع', style: Theme.of(context).textTheme.titleLarge),
+                  IconButton(
+                    icon: const Icon(Icons.edit_rounded, color: AppTheme.primaryGold, size: 20),
+                    tooltip: 'تعديل الملخص المالي',
+                    onPressed: () => _showFinancialEditDialog(context, provider),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               WatermarkContainer(
                 backgroundColor: AppTheme.mahoganySurface,
                 child: Column(
@@ -551,7 +914,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('إجمالي المحصيل المقبوضة:'),
+                        const Text('المحصل الإجمالي:'),
                         Text(
                           '${totalRevenue.toStringAsFixed(0)} ج.م',
                           style: const TextStyle(
@@ -562,11 +925,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ],
                     ),
-                    const Divider(height: 24, color: Color(0x44C59B27)),
+                    const Divider(height: 20, color: Color(0x44C59B27)),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('الأتعاب والمبالغ المتبقية:'),
+                        const Text('المتبقي للتحصيل:'),
                         Text(
                           '${totalRemaining.toStringAsFixed(0)} ج.م',
                           style: const TextStyle(
@@ -580,7 +943,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
             ],
           ),
         ),
@@ -591,12 +954,12 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildHeroStatChip(String title, String value, IconData icon) {
     return Column(
       children: [
-        Icon(icon, color: AppTheme.primaryGold, size: 24),
-        const SizedBox(height: 4),
+        Icon(icon, color: AppTheme.primaryGold, size: 20),
+        const SizedBox(height: 2),
         Text(
           value,
           style: const TextStyle(
-            fontSize: 18,
+            fontSize: 16,
             fontWeight: FontWeight.bold,
             color: AppTheme.onHero,
           ),
@@ -604,7 +967,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Text(
           title,
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 10,
             color: AppTheme.textMuted,
           ),
         ),
@@ -612,4 +975,3 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
