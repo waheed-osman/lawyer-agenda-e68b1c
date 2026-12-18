@@ -5,6 +5,7 @@ import '../models/client_model.dart';
 import '../models/case_model.dart';
 import '../models/session_model.dart';
 import '../models/financial_model.dart';
+import '../ai/ai_settings.dart';
 
 class AppProvider with ChangeNotifier {
   List<ClientModel> _clients = [];
@@ -16,6 +17,12 @@ class AppProvider with ChangeNotifier {
   String _lawyerName = 'الأستاذ / المحامي';
   String _officeName = 'مكتب المحاماة والاستشارات القانونية';
 
+  AiSettings _aiSettings = AiSettings(
+    apiKey: '',
+    modelName: 'gemini-flash-latest',
+    redactData: true,
+  );
+
   List<ClientModel> get clients => _clients;
   List<CaseModel> get cases => _cases;
   List<SessionModel> get sessions => _sessions;
@@ -23,6 +30,7 @@ class AppProvider with ChangeNotifier {
   bool get isLoading => _isLoading;
   String get lawyerName => _lawyerName;
   String get officeName => _officeName;
+  AiSettings get aiSettings => _aiSettings;
 
   AppProvider() {
     loadData();
@@ -37,12 +45,18 @@ class AppProvider with ChangeNotifier {
     _lawyerName = prefs.getString('lawyer_name') ?? 'الأستاذ / أحمد المحامي';
     _officeName = prefs.getString('office_name') ?? 'مكتب النقض والاستشارات القانونية';
 
+    final aiJson = prefs.getString('ai_settings_data');
+    if (aiJson != null) {
+      try {
+        _aiSettings = AiSettings.fromJson(jsonDecode(aiJson) as Map<String, dynamic>);
+      } catch (_) {}
+    }
+
     final clientsString = prefs.getString('clients_data');
     if (clientsString != null) {
       final List<dynamic> decoded = jsonDecode(clientsString) as List<dynamic>;
       _clients = decoded.map((e) => ClientModel.fromJson(e as Map<String, dynamic>)).toList();
     } else {
-      // Sample data
       _clients = [
         ClientModel(
           id: 'c1',
@@ -165,6 +179,7 @@ class AppProvider with ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('lawyer_name', _lawyerName);
     await prefs.setString('office_name', _officeName);
+    await prefs.setString('ai_settings_data', jsonEncode(_aiSettings.toJson()));
     await prefs.setString('clients_data', jsonEncode(_clients.map((e) => e.toJson()).toList()));
     await prefs.setString('cases_data', jsonEncode(_cases.map((e) => e.toJson()).toList()));
     await prefs.setString('sessions_data', jsonEncode(_sessions.map((e) => e.toJson()).toList()));
@@ -174,6 +189,22 @@ class AppProvider with ChangeNotifier {
   Future<void> updateProfile(String lawyer, String office) async {
     _lawyerName = lawyer;
     _officeName = office;
+    await saveData();
+    notifyListeners();
+  }
+
+  Future<void> updateAiSettings(AiSettings settings) async {
+    _aiSettings = settings;
+    await saveData();
+    notifyListeners();
+  }
+
+  Future<void> deleteAiApiKey() async {
+    _aiSettings = AiSettings(
+      apiKey: '',
+      modelName: _aiSettings.modelName,
+      redactData: _aiSettings.redactData,
+    );
     await saveData();
     notifyListeners();
   }

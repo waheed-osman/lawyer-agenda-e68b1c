@@ -1,6 +1,8 @@
 name: lawyer_agenda
-description: أجندة قانونية متكاملة لمكتب محامي مصري لإدارة الجلسات، القضايا، الوكلاء، والحسابات المالية.
+description: تطبيق المساعد القانوني الذكي لأجندة المحامين والمستشارين القانونيين
+publish_to: "none"
 version: 1.0.0+1
+
 environment:
   sdk: ">=3.5.0 <4.0.0"
 
@@ -9,19 +11,23 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  intl: any
   provider: ^6.1.5
   shared_preferences: ^2.5.3
   uuid: ^4.5.1
-  pdf: ^3.11.1
-  printing: ^5.13.4
-  share_plus: ^11.0.0
+  intl: any
+  http: ^1.5.0
 
 dev_dependencies:
   flutter_launcher_icons: ^0.14.4
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/factory/
+    - assets/
 
 flutter_launcher_icons:
   android: true
@@ -30,9 +36,3 @@ flutter_launcher_icons:
   adaptive_icon_background: "#1A2B3C"
   adaptive_icon_foreground: "assets/icon/app_icon_fg.png"
   min_sdk_android: 21
-
-
-flutter:
-  uses-material-design: true
-  assets:
-    - assets/factory/
