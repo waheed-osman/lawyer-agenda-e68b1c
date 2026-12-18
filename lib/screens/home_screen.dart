@@ -4,11 +4,14 @@ import 'package:intl/intl.dart' as intl;
 import '../core/app_theme.dart';
 import '../providers/app_provider.dart';
 import '../models/case_model.dart';
+import '../models/client_model.dart';
 import '../widgets/watermark_container.dart';
 import '../widgets/status_badge.dart';
 import 'session_form_screen.dart';
 import 'case_detail_screen.dart';
-import 'cases_screen.dart';
+import 'case_form_screen.dart';
+import 'client_detail_screen.dart';
+import 'client_form_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -54,6 +57,13 @@ class _HomeScreenState extends State<HomeScreen> {
             c.clientName.contains(_searchQuery) ||
             c.courtName.contains(_searchQuery) ||
             c.opponentName.contains(_searchQuery)).toList();
+
+    final searchResultsClients = _searchQuery.isEmpty
+        ? <ClientModel>[]
+        : provider.clients.where((cl) =>
+            cl.name.contains(_searchQuery) ||
+            cl.phone.contains(_searchQuery) ||
+            cl.nationalId.contains(_searchQuery)).toList();
 
     double totalRevenue = 0;
     double totalRemaining = 0;
@@ -154,7 +164,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
               const SizedBox(height: 20),
 
-              // Quick Global Search Bar (Stage 2 Requirement)
+              // Quick Global Search Bar
               TextField(
                 controller: _searchController,
                 onChanged: (val) {
@@ -193,37 +203,201 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 16),
                 Text('نتائج البحث عن: "$_searchQuery"', style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
-                searchResultsCases.isEmpty
-                    ? const WatermarkContainer(
-                        child: Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Center(child: Text('لا توجد نتائج مطابقة لبحثك.', style: TextStyle(color: AppTheme.textMuted))),
-                        ),
-                      )
-                    : ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: searchResultsCases.length,
-                        itemBuilder: (context, index) {
-                          final c = searchResultsCases[index];
-                          return WatermarkContainer(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            child: ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(c.caseNumber, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
-                              subtitle: Text('الموكل: ${c.clientName} | المحكمة: ${c.courtName}'),
-                              trailing: StatusBadge(status: c.status, type: 'case'),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => CaseDetailScreen(caseModel: c)),
-                                );
-                              },
-                            ),
-                          );
-                        },
-                      ),
+                if (searchResultsCases.isEmpty && searchResultsClients.isEmpty)
+                  const WatermarkContainer(
+                    child: Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Center(child: Text('لا توجد نتائج مطابقة لبحثك.', style: TextStyle(color: AppTheme.textMuted))),
+                    ),
+                  )
+                else ...[
+                  if (searchResultsCases.isNotEmpty) ...[
+                    const Text('القضايا المطابقة:', style: TextStyle(color: AppTheme.primaryGold, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: searchResultsCases.length,
+                      itemBuilder: (context, index) {
+                        final c = searchResultsCases[index];
+                        return WatermarkContainer(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(c.caseNumber, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
+                            subtitle: Text('الموكل: ${c.clientName} | المحكمة: ${c.courtName}'),
+                            trailing: StatusBadge(status: c.status, type: 'case'),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => CaseDetailScreen(caseModel: c)),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                  if (searchResultsClients.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    const Text('الموكلون المطابقون:', style: TextStyle(color: AppTheme.primaryGold, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: searchResultsClients.length,
+                      itemBuilder: (context, index) {
+                        final cl = searchResultsClients[index];
+                        return WatermarkContainer(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(cl.name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
+                            subtitle: Text('هاتف: ${cl.phone}'),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => ClientDetailScreen(client: cl)),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ],
               ],
+
+              const SizedBox(height: 24),
+
+              // ==========================================
+              // SECTION 1: القضايا (Cases Section with Add Button)
+              // ==========================================
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.folder_shared_rounded, color: AppTheme.primaryGold, size: 22),
+                      const SizedBox(width: 8),
+                      Text('قسم القضايا', style: Theme.of(context).textTheme.titleLarge),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryGold,
+                      foregroundColor: AppTheme.mahoganyDark,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const CaseFormScreen()),
+                      );
+                    },
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('إضافة قضية', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              provider.cases.isEmpty
+                  ? const WatermarkContainer(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Center(child: Text('لا توجد قضايا مسجلة.', style: TextStyle(color: AppTheme.textMuted))),
+                      ),
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: provider.cases.length > 3 ? 3 : provider.cases.length, // Show latest 3 cases in quick view
+                      itemBuilder: (context, index) {
+                        final c = provider.cases[index];
+                        return WatermarkContainer(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(c.caseNumber, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
+                            subtitle: Text('الموكل: ${c.clientName} | المحكمة: ${c.courtName}'),
+                            trailing: StatusBadge(status: c.status, type: 'case'),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => CaseDetailScreen(caseModel: c)),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+
+              const SizedBox(height: 24),
+
+              // ==========================================
+              // SECTION 2: الموكلون (Clients Section with Add Button)
+              // ==========================================
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.people_rounded, color: AppTheme.primaryGold, size: 22),
+                      const SizedBox(width: 8),
+                      Text('قسم الموكلون', style: Theme.of(context).textTheme.titleLarge),
+                    ],
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryGold,
+                      foregroundColor: AppTheme.mahoganyDark,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    ),
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ClientFormScreen()),
+                      );
+                    },
+                    icon: const Icon(Icons.person_add_rounded, size: 18),
+                    label: const Text('إضافة موكل', style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              provider.clients.isEmpty
+                  ? const WatermarkContainer(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Center(child: Text('لا يوجد موكلون مسجلون.', style: TextStyle(color: AppTheme.textMuted))),
+                      ),
+                    )
+                  : ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: provider.clients.length > 3 ? 3 : provider.clients.length, // Show latest 3 clients in quick view
+                      itemBuilder: (context, index) {
+                        final cl = provider.clients[index];
+                        return WatermarkContainer(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const CircleAvatar(
+                              backgroundColor: Color(0x33C59B27),
+                              child: Icon(Icons.person_rounded, color: AppTheme.primaryGold),
+                            ),
+                            title: Text(cl.name, style: const TextStyle(fontWeight: FontWeight.bold, color: AppTheme.primaryGold)),
+                            subtitle: Text('هاتف: ${cl.phone}'),
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(builder: (_) => ClientDetailScreen(client: cl)),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
 
               const SizedBox(height: 24),
 
@@ -438,3 +612,4 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+
