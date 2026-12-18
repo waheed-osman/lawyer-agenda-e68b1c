@@ -4,7 +4,6 @@ import 'home_screen.dart';
 import 'sessions_screen.dart';
 import 'cases_screen.dart';
 import 'clients_screen.dart';
-import 'financials_screen.dart';
 
 class MainContainerScreen extends StatefulWidget {
   const MainContainerScreen({super.key});
@@ -14,14 +13,13 @@ class MainContainerScreen extends StatefulWidget {
 }
 
 class _MainContainerScreenState extends State<MainContainerScreen> {
-  int _currentIndex = 0;
+  int _currentIndex = 3; // الرئيسية الافتراضية
 
   final List<Widget> _screens = const [
-    HomeScreen(),
-    SessionsScreen(),
     CasesScreen(),
     ClientsScreen(),
-    FinancialsScreen(),
+    SessionsScreen(),
+    HomeScreen(),
   ];
 
   @override
@@ -35,6 +33,10 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
         ),
         bottomNavigationBar: BottomNavigationBar(
           currentIndex: _currentIndex,
+          type: BottomNavigationBarType.fixed,
+          backgroundColor: AppTheme.mahoganyCard,
+          selectedItemColor: AppTheme.primaryGold,
+          unselectedItemColor: AppTheme.textMuted,
           onTap: (index) {
             setState(() {
               _currentIndex = index;
@@ -42,24 +44,20 @@ class _MainContainerScreenState extends State<MainContainerScreen> {
           },
           items: const [
             BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard_rounded),
-              label: 'الرئيسية',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.event_note_rounded),
-              label: 'الجلسات',
-            ),
-            BottomNavigationBarItem(
               icon: Icon(Icons.folder_shared_rounded),
-              label: 'القضايا',
+              label: 'قضايا',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.people_rounded),
-              label: 'الوكلاء',
+              label: 'موكلون',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.account_balance_wallet_rounded),
-              label: 'المالية',
+              icon: Icon(Icons.event_note_rounded),
+              label: 'الأجندة',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.dashboard_rounded),
+              label: 'الرئيسية',
             ),
           ],
         ),
